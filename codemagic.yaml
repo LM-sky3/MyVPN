@@ -1,0 +1,54 @@
+# MyVPN — Codemagic 构建配置（免费 tier：500 macOS M2 分钟/月，单并发）
+# 与 GitHub Actions 同一套构建命令，只是 runner 换成 Codemagic 的 macOS 机器池。
+workflows:
+  build-ipa:
+    name: MyVPN 未签名 IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_pattern: main
+    cache:
+      cache_paths:
+        - $HOME/Library/Caches/org.swift.swiftpm
+        - $HOME/.swiftpm
+    scripts:
+      - name: 安装 XcodeGen
+        script: |
+          set -euo pipefail
+          brew install xcodegen
+      - name: 生成 Xcode 工程
+        script: |
+          set -euo pipefail
+          xcodegen generate
+      - name: 构建未签名 Release IPA
+        script: |
+          set -euo pipefail
+          xcodebuild build \
+            -project MyVPN.xcodeproj \
+            -scheme MyVPN \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            ONLY_ACTIVE_ARCH=NO
+      - name: 打包 Payload
+        script: |
+          set -euo pipefail
+          APP_PATH=$(find build -name "MyVPN.app" -type d | head -1)
+          echo "找到产物: $APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          cd Payload
+          zip -qry ../MyVPN-unsigned.ipa .
+          cd ..
+          ls -lh MyVPN-unsigned.ipa
+    artifacts:
+      - MyVPN-unsigned.ipa
