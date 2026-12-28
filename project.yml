@@ -1,0 +1,66 @@
+# MyVPN — XcodeGen 工程定义
+# 生成方式：macOS 上 `xcodegen generate`，或 GitHub Actions 里自动跑。
+# 两个 target：
+#   MyVPN        —— 主 APP（SwiftUI），订阅管理 + VPN 开关
+#   MyVPNTunnel  —— Packet Tunnel 扩展，内嵌 sing-box 官方内核 Libbox
+name: MyVPN
+
+options:
+  bundleIdPrefix: com.lge
+  deploymentTarget:
+    iOS: "15.0"
+  swiftVersion: "5.9"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+packages:
+  # sing-box 官方 iOS 预编译内核（每日同步 SagerNet/sing-box 正式版）
+  Libbox:
+    url: https://github.com/singbox-libbox/libbox-apple.git
+    exactVersion: 1.14.11
+  # Clash yaml 订阅解析用
+  Yams:
+    url: https://github.com/jpsim/Yams.git
+    from: 5.0.0
+
+targets:
+  MyVPN:
+    type: application
+    platform: iOS
+    bundleId: com.lge.myvpn
+    sources:
+      - path: App/Sources
+      - path: Shared
+    settings:
+      base:
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/MyVPN.entitlements
+    dependencies:
+      - target: MyVPNTunnel
+        embed: true
+      - package: Yams
+        product: Yams
+
+  MyVPNTunnel:
+    type: app-extension
+    platform: iOS
+    bundleId: com.lge.myvpn.tunnel
+    sources:
+      - path: Tunnel/Sources
+      - path: Shared
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        OTHER_LDFLAGS: "$(inherited) -lresolv"
+        INFOPLIST_FILE: Tunnel/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Tunnel/MyVPNTunnel.entitlements
+    dependencies:
+      - package: Libbox
+        product: Libbox
