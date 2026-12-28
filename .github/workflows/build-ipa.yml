@@ -7,9 +7,13 @@ on:
 
 jobs:
   build-ipa:
-    name: 构建未签名 IPA
-    runs-on: macos-15-intel
+    name: 构建未签名 IPA (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, macos-15-xlarge, macos-latest]
 
     steps:
       - name: 检出代码
@@ -57,6 +61,6 @@ jobs:
       - name: 上传 IPA 产物
         uses: actions/upload-artifact@v4
         with:
-          name: MyVPN-unsigned-ipa
+          name: MyVPN-unsigned-ipa-${{ matrix.runner }}
           path: MyVPN-unsigned.ipa
           retention-days: 14
