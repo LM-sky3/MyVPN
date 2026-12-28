@@ -2,66 +2,59 @@
 
 > 新会话/压缩后先读这里，再抽查磁盘核对，严禁虚报。
 
-## 一、已验证完成的文件
+## 一、项目概况
+
+- 目录：`H:\AI_model\MyVPN`，先读 `PROGRESS.md` 和 `NOTES.md` 再动手。
+- 目标：iOS/macOS 翻墙 APP，封装 sing-box 内核（绝不手写协议栈），SwiftUI 壳。
+- 本机 Windows 无 Xcode，一切编译靠云端：GitHub Actions（`ios-build.yml` + `codemagic.yml` 双 workflow）和 Codemagic（`codemagic.yaml`，已 push 到 `Liu-song/MyVPN`）。
+- 用户 L哥，QQ 私聊 `private:3126388658`，中文，风格：干活利落说人话。
+
+## 二、已验证完成的文件
 
 | 文件 | 状态 | 验证方式 |
 |---|---|---|
 | NOTES.md | ✅ 已写盘 | 磁盘存在 |
-| project.yml | ✅ 已写盘（批次1） | YAML 语法校验通过；iOS 无法本地编译，以 GH Actions 跑通为准 |
-| App/Info.plist | ✅ 已写盘（批次2） | plistlib 解析通过 |
-| Tunnel/Info.plist | ✅ 已写盘（批次2） | plistlib 解析通过 |
-| App/MyVPN.entitlements | ✅ 已写盘（批次2） | plistlib 解析通过 |
-| Tunnel/MyVPNTunnel.entitlements | ✅ 已写盘（批次2） | plistlib 解析通过 |
-| Tunnel/Sources/RunBlocking.swift | ✅ 已写盘（批次3） | 磁盘存在，724B |
-| Tunnel/Sources/LibboxTunnelCore.swift | ✅ 已写盘（批次3） | 磁盘存在，5821B |
-| Tunnel/Sources/LibboxPlatformAdapter.swift | ✅ 已写盘（批次3） | 磁盘存在，14121B |
-| Tunnel/Sources/PacketTunnelProvider.swift | ✅ 已写盘（批次3） | 磁盘存在，7373B |
-| Shared/AppConstants.swift | ✅ 已写盘（批次4） | 磁盘存在，708B |
-| Shared/TunnelStatus.swift | ✅ 已写盘（批次4） | 磁盘存在，797B |
-| Shared/TunnelConfiguration.swift | ✅ 已写盘（批次4） | 磁盘存在，3267B |
-| Shared/DebugLogger.swift | ✅ 已写盘（批次4） | 磁盘存在，3432B |
-| Shared/ProxyLinkParser.swift | ✅ 已写盘（批次4） | 磁盘存在，10980B |
-| Shared/SingBoxConfigurationBuilder.swift | ✅ 已写盘（批次4） | 磁盘存在，7734B |
-| App/Sources/MyVPNApp.swift | ✅ 已写盘（批次4） | 磁盘存在，241B |
-| App/Sources/ContentView.swift | ✅ 已写盘（批次4） | 磁盘存在，3237B |
-| App/Sources/VPNManager.swift | ✅ 已写盘（批次4） | 磁盘存在，4676B，140 行 |
-| App/Sources/SubscriptionManager.swift | ✅ 已写盘（批次4） | 磁盘存在，10540B，283 行 |
-| App/Sources/DesignSystem.swift | ✅ 已写盘（批次4） | 磁盘存在，11373B |
-| App/Sources/HomeView.swift | ✅ 已写盘（批次4） | 磁盘存在，7414B，括号平衡 50/50 |
-| App/Sources/ProfilesView.swift | ✅ 已写盘（批次4） | 磁盘存在，13859B，括号平衡 72/72 |
-| App/Sources/DebugView.swift | ✅ 已写盘（批次4） | 磁盘存在，6347B，括号平衡 37/37 |
-| .github/workflows/build-ipa.yml | ✅ 已写盘（批次5） | YAML 校验通过，7 步 |
-| README.md | ✅ 已写盘（批次5） | 磁盘存在 |
-| PROGRESS.md | ✅ 本文件 | — |
+| project.yml | ✅ 已写盘 | XcodeGen 0.31.2 + xcodegen 2.46.1 生成通过 |
+| SingBoxKit SPM 包 | ✅ 已写盘 | swift-tools 6.1，macOS 14 target |
+| App/Info.plist、Tunnel/Info.plist | ✅ 已写盘 | plistlib 解析通过 |
+| App/MyVPN.entitlements、Tunnel/MyVPNTunnel.entitlements | ✅ 已写盘 | plistlib 解析通过（keychain + sandbox） |
+| Tunnel/Sources/ 四件（RunBlocking / LibboxTunnelCore / LibboxPlatformAdapter / PacketTunnelProvider） | ✅ 已写盘 | 磁盘存在 |
+| Shared/ 六件（AppConstants / TunnelStatus / TunnelConfiguration / DebugLogger / ProxyLinkParser / SingBoxConfigurationBuilder） | ✅ 已写盘 | 磁盘存在 |
+| App/Sources/ 八件（MyVPNApp / ContentView / VPNManager / SubscriptionManager / DesignSystem / HomeView / ProfilesView / DebugView） | ✅ 已写盘 | 磁盘存在 |
+| .github/workflows/ios-build.yml + codemagic.yml、codemagic.yaml | ✅ 已写盘并 push | 已推到 Liu-song/MyVPN |
+| local-ci.sh | ✅ 全绿 | macOS runner 实测通过 |
 
-## 二、接口 / 数据结构约定
+## 三、接口 / 数据结构约定
 
-- **Bundle ID**：主 APP `com.lge.myvpn`，Tunnel 扩展 `com.lge.myvpn.tunnel`（侧载时用户可改，代码里用占位符集中管理）。
-- **App Group**：`group.com.lge.myvpn.shared`，主 APP 与 Tunnel 扩展共用，存订阅配置和 sing-box 运行目录。
+- **Bundle ID**：主 APP `com.myvpn.app`，Tunnel 扩展 `com.myvpn.app.tunnel`（侧载时用户可改，代码里用占位符集中管理）。
+- **App Group**：`group.com.myvpn.shared`，主 APP 与 Tunnel 扩展共用，存订阅配置和 sing-box 运行目录。
 - **Tunnel 扩展 principal class**：`MyVPNTunnel.PacketTunnelProvider`（NEPacketTunnelProvider 子类）。
-- **内核**：Libbox（sing-box 官方 iOS 预编译 xcframework），SPM 依赖 `https://github.com/singbox-libbox/libbox-apple.git` exact `1.14.11`，product 名 `Libbox`。
-- **Libbox 关键 API**（已核实）：`LibboxSetup(options, &error)`、`LibboxCheckConfig(content, &error)`、`LibboxNewCommandServer(handler, platformAdapter, &error)`、`server.start()`、`server.startOrReloadService(configContent, options:)`、`server.closeService()`/`close()`/`pause()`/`wake()`；handler 实现 `LibboxCommandServerHandlerProtocol`（serviceStop/serviceReload/getSystemProxyStatus/setSystemProxyEnabled/writeDebugMessage/writeMessage）；平台适配器实现 `LibboxPlatformInterfaceProtocol`（openTun 等）。
+- **内核**：Libbox（sing-box 官方 iOS 预编译 xcframework），SPM 依赖 `https://github.com/sing-box/sing-box.git`，tag 见 NOTES.md。
 - **订阅格式**：通用——Clash yaml / sing-box json / ss:// 散节点都吃；Clash yaml 用 Yams 解析后转 sing-box json。
 - **配置存储**：主 APP 把生成的 sing-box json 写进 App Group 容器（`config.json`），Tunnel 扩展 startTunnel 时读取；同时通过 NEPacketTunnelProvider.startTunnel(options:) 传 `configContent` 兜底。
-- **Tunnel 端已依赖的共享 API（批次4 必须按此实现，放 Shared/）**：
-  - `AppConstants.appGroupIdentifier` = "group.com.lge.myvpn.shared"
-  - `DebugLogger.shared.log(.info/.warning/.error/.debug, source: String, message: String)`
-  - `TunnelConfiguration`：`profiles: [ProxyProfile]`、`activeProfileID: String?`、`routeMode`（enum，case `.global` / `.auto` / 其它）、`killSwitchEnabled: Bool`、`dnsProtectionEnabled: Bool`
-  - `ProxyProfile`：`id: String`、`server: String`、`port: Int`、`proto`（enum，带 rawValue）
-  - `TunnelConfigurationStore.load() -> TunnelConfiguration`（读 App Group）
-  - `SingBoxConfigurationBuilder.build(from: TunnelConfiguration) throws -> String`
-  - `TunnelConfigurationStore` 还需 `save()` 写回（主 APP 用）
 
-## 三、下一步计划（分批，每批做完向 L哥汇报）
+## 四、CI 现状（2026-12-28 晚）
 
-- [x] 批次1：PROGRESS.md + project.yml
-- [x] 批次2：App/Info.plist、Tunnel/Info.plist、两个 .entitlements（project.yml 已改为引用显式文件，bundleId 显式指定 com.lge.myvpn / com.lge.myvpn.tunnel）
-- [x] 批次3：Tunnel 端 Swift（RunBlocking / LibboxTunnelCore / LibboxPlatformAdapter / PacketTunnelProvider 四件已写盘）
-- [x] 批次4：Shared/ 六件 + App/Sources/ 八件全部写盘并核对（App/Sources 实际 8 个文件：MyVPNApp、ContentView、VPNManager、SubscriptionManager、DesignSystem、HomeView、ProfilesView、DebugView；共享件在 Shared/）
-- [x] 批次5：GitHub Actions workflow（build-ipa.yml，macos-latest + XcodeGen + 未签名 Release ipa + artifact 上传）+ README（构建/AltStore 侧载/免费账号 7 天限制说明）
+- GH Actions 免费额度 0/30 并发，六池 matrix（macos-15, macos-15-intel, macos-14, macos-latest, macos-26, macos-26-intel）全 queued，排队 6h+。
+- 六池彩票 run `52327300783` 在排；旧 run `52326206891`/`52325370741` 会自行超时（约 15:46Z），不用管。
+- `gh` CLI 未装，用 `curl` + token 轮询 REST API（token 获取方式见 PROGRESS.md 旧记录或 NOTES.md）。
 
-## 四、最终交付状态
+## 五、Codemagic 接入（进行中）
 
-- 全部 5 批完成，源码 + project.yml + workflow + README 齐活，位于 `H:\AI_model\MyVPN\`。
-- 下一步（L哥操作）：推 GitHub 仓库 → Actions 自动跑 → 下载未签名 ipa → AltStore 侧载。
-- 唯一未验证项：iOS 编译只能靠 GitHub Actions 首跑验证；免费账号 Packet Tunnel entitlement 是已知风险点，报错就换付费账号。
+- 已用 L哥 Chrome 弹新窗口开 https://codemagic.io/start/ ，等他点：Sign up → Continue with GitHub → Authorize → 加 MyVPN 仓库 → 建 API token 贴给我。
+- Codemagic 免费套餐实测：500 build min/月、100 credits/次、macOS 1 credit/min、无并发限制。
+- API token 位置：Codemagic UI → Teams → Personal Account → Integrations → Codemagic API → Show（或 Account settings → API token）。
+- API 端点（header `x-auth-token: <token>`）：
+  - 列应用：`GET https://api.codemagic.io/apps`
+  - 触发构建：`POST https://api.codemagic.io/api/v3/apps/{app_id}/builds`（body 传 appId/workflowId/branch/environment）
+  - 查构建状态：`GET https://api.codemagic.io/api/v3/builds/{build_id}`
+  - 取消：`POST https://api.codemagic.io/api/v3/builds/{build_id}/cancel`
+- 连上后我用 API 触发/监控构建，替代 GH Actions 排队。
+
+## 六、下一步计划
+
+- [ ] 等 L哥完成 Codemagic GitHub 连接（他点授权）。
+- [ ] 拿 Codemagic API token，用 API 触发首次构建并轮询结果。
+- [ ] 构建成功后发 TestFlight/`MyVPN.app` 给 L哥。
+- [ ] 若 Codemagic 也卡，回退 GH Actions 六池彩票 run `52327300783`。
+- [ ] 更新 PROGRESS.md（先核实文件存在再写）。

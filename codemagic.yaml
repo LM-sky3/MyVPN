@@ -10,7 +10,9 @@ workflows:
     triggering:
       events:
         - push
-      branch_pattern: main
+      branch_patterns:
+        - pattern: main
+          include: true
     cache:
       cache_paths:
         - $HOME/Library/Caches/org.swift.swiftpm
