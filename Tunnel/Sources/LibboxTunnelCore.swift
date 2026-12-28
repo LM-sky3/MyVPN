@@ -1,7 +1,12 @@
 // LibboxTunnelCore.swift — Libbox（sing-box 官方 iOS 内核）封装
 // 职责：LibboxSetup → 校验配置 → 起 CommandServer → startOrReloadService。
 // 同时实现 LibboxCommandServerHandlerProtocol，让内核能回调 serviceStop/serviceReload 等。
+//
+// Libbox 1.14.11 ObjC 导入规则：
+// - ObjC 方法带 NSError** error 参数 → Swift 里是 throws，error 参数被吞掉，返回值保留。
+// - C 全局函数带 NSError** error 参数 → Swift 里保留 error 参数（传 nil 或 &error），不 throws。
 #if canImport(Libbox)
+import Darwin
 import Foundation
 import Libbox
 import NetworkExtension
@@ -25,8 +30,8 @@ final class LibboxTunnelCore: NSObject, TunnelCore, LibboxCommandServerHandlerPr
         }
 
         let paths = try LibboxRuntimePaths.resolve()
-        LibboxSetLocale(Locale.current.identifier)
-        LibboxSetMemoryLimit(true)
+        // C 全局函数：error 参数保留，传 nil 即可。
+        LibboxSetLocale(Locale.current.identifier, nil)
 
         let setupOptions = LibboxSetupOptions()
         setupOptions.basePath = paths.basePath
@@ -70,7 +75,7 @@ final class LibboxTunnelCore: NSObject, TunnelCore, LibboxCommandServerHandlerPr
 
         if let commandServer {
             do {
-                try commandServer.closeService()
+                _ = try commandServer.closeService()
             } catch {
                 DebugLogger.shared.log(.warning, source: "Libbox", "closeService failed: \(error.localizedDescription)")
             }
@@ -91,23 +96,40 @@ final class LibboxTunnelCore: NSObject, TunnelCore, LibboxCommandServerHandlerPr
 
     // MARK: - LibboxCommandServerHandlerProtocol
 
-    func serviceStop() throws {
-        DebugLogger.shared.log(.info, source: "Libbox", "Service stop requested by command server")
-        try commandServer?.closeService()
-        platformAdapter.reset()
+    /// 内核主动连接 SSH agent 时回调。iOS 扩展里没有 SSH agent，直接返回 false。
+    func connectSSHAgent(_ ret0_: UnsafeMutablePointer<Int32>?) throws -> Bool {
+        ret0_?.pointee = -1
+        return false
     }
 
-    func serviceReload() throws {
-        DebugLogger.shared.log(.info, source: "Libbox", "Service reload requested by command server")
-        try startService()
-    }
-
-    func getSystemProxyStatus() throws -> LibboxSystemProxyStatus {
+    func getSystemProxyStatus() throws -> LibboxSystemProxyStatus? {
         platformAdapter.systemProxyStatus()
     }
 
-    func setSystemProxyEnabled(_ enabled: Bool) throws {
+    func serviceReload() throws -> Bool {
+        DebugLogger.shared.log(.info, source: "Libbox", "Service reload requested by command server")
+        try startService()
+        return true
+    }
+
+    func serviceStop() throws -> Bool {
+        DebugLogger.shared.log(.info, source: "Libbox", "Service stop requested by command server")
+        if let commandServer {
+            _ = try commandServer.closeService()
+        }
+        platformAdapter.reset()
+        return true
+    }
+
+    func setSystemProxyEnabled(_ enabled: Bool) throws -> Bool {
         try platformAdapter.setSystemProxyEnabled(enabled)
+        return true
+    }
+
+    /// 内核要求触发原生崩溃（调试用）。直接 abort，让看门狗抓到崩溃报告。
+    func triggerNativeCrash() throws -> Bool {
+        DebugLogger.shared.log(.error, source: "Libbox", "Triggering native crash on request")
+        abort()
     }
 
     func writeDebugMessage(_ message: String?) {
@@ -115,11 +137,6 @@ final class LibboxTunnelCore: NSObject, TunnelCore, LibboxCommandServerHandlerPr
             return
         }
         DebugLogger.shared.log(.debug, source: "Libbox", message)
-    }
-
-    func writeMessage(_ message: String) {
-        commandServer?.writeMessage(2, message: message)
-        DebugLogger.shared.log(.info, source: "Libbox", message)
     }
 
     // MARK: - private
@@ -130,7 +147,7 @@ final class LibboxTunnelCore: NSObject, TunnelCore, LibboxCommandServerHandlerPr
         }
 
         let overrideOptions = LibboxOverrideOptions()
-        try commandServer.startOrReloadService(configContent, options: overrideOptions)
+        _ = try commandServer.startOrReloadService(configContent, options: overrideOptions)
     }
 
     private func coreError(_ message: String) -> NSError {

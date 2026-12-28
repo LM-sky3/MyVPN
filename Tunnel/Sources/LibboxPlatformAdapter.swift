@@ -1,4 +1,4 @@
-// LibboxPlatformAdapter.swift — 给 Libbox 内核提供 iOS 平台能力
+// LibboxPlatformAdapter.swift — 给 Libbox 内核提供 iOS 平台能力（Libbox 1.14.11）
 // 核心：openTun 从 NEPacketTunnelProvider.packetFlow 拿 TUN fd 交给 sing-box；
 // NWPathMonitor 喂接口变化；NEPacketTunnelNetworkSettings 由 Libbox 的 tun options 生成。
 #if canImport(Libbox)
@@ -19,7 +19,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
 
     // MARK: - TUN
 
-    func openTun(_ options: LibboxTunOptionsProtocol?, ret0_: UnsafeMutablePointer<Int32>?) throws {
+    func openTun(_ options: LibboxTunOptionsProtocol?, ret0_: UnsafeMutablePointer<Int32>?) throws -> Bool {
         guard let options else {
             throw platformError("Missing TUN options.")
         }
@@ -37,7 +37,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         // NEPacketTunnelFlow 底层 socket 的 fd，Libbox 直接读写它收发流量
         if let fd = provider.packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32 {
             ret0_.pointee = fd
-            return
+            return true
         }
 
         let fd = LibboxGetTunnelFileDescriptor()
@@ -45,29 +45,28 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
             throw platformError("Could not resolve tunnel file descriptor.")
         }
         ret0_.pointee = fd
+        return true
     }
 
-    // MARK: - 自动探测 / procfs（iOS 用不上）
+    // MARK: - 接口控制 / 自动探测（iOS 用不上，全部短路）
 
-    func usePlatformAutoDetectControl() -> Bool {
-        false
+    func autoDetectInterfaceControl(_ fd: Int32) throws -> Bool {
+        true
     }
 
     func usePlatformAutoDetectInterfaceControl() -> Bool {
-        usePlatformAutoDetectControl()
+        false
     }
 
-    func autoDetectControl(_ fd: Int32) throws {}
-
-    func autoDetectInterfaceControl(_ fd: Int32) throws {
-        try autoDetectControl(fd)
+    func usePlatformBridge() -> Bool {
+        false
     }
 
-    func localDNSTransport() -> (any LibboxLocalDNSTransportProtocol)? {
-        nil
+    func usePlatformShell() -> Bool {
+        false
     }
 
-    func useProcFS() -> Bool {
+    func checkPlatformShell() throws -> Bool {
         false
     }
 
@@ -77,15 +76,50 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         sourcePort: Int32,
         destinationAddress: String?,
         destinationPort: Int32
-    ) throws -> LibboxConnectionOwner {
-        throw platformError("Connection owner lookup is not available on iOS.")
+    ) throws -> LibboxConnectionOwner? {
+        nil
+    }
+
+    func lookupUser(_ username: String?) throws -> LibboxPlatformUser? {
+        nil
+    }
+
+    func lookupSFTPServer() throws -> String {
+        ""
+    }
+
+    func readSystemSSHHostKey() throws -> String {
+        ""
+    }
+
+    func tailscaleHostname() -> String {
+        ""
+    }
+
+    func createBridge(_ options: LibboxBridgeOptions?) throws -> LibboxBridgeSessionProtocol? {
+        nil
+    }
+
+    func openShellSession(
+        _ user: LibboxPlatformUser?,
+        command: String?,
+        environ: LibboxStringIteratorProtocol?,
+        term: String?,
+        rows: Int32,
+        cols: Int32
+    ) throws -> LibboxShellSessionProtocol? {
+        nil
+    }
+
+    func localDNSTransport() -> LibboxLocalDNSTransportProtocol? {
+        nil
     }
 
     // MARK: - 网络接口监控
 
-    func startDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws {
+    func startDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws -> Bool {
         guard let listener else {
-            return
+            return true
         }
 
         let monitor = NWPathMonitor()
@@ -104,14 +138,24 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         }
         monitor.start(queue: DispatchQueue(label: "com.lge.myvpn.libbox.path-monitor", qos: .utility))
         semaphore.wait()
+        return true
     }
 
-    func closeDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws {
+    func closeDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws -> Bool {
         pathMonitor?.cancel()
         pathMonitor = nil
+        return true
     }
 
-    func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol {
+    func startNeighborMonitor(_ listener: LibboxNeighborUpdateListenerProtocol?) throws -> Bool {
+        true
+    }
+
+    func closeNeighborMonitor(_ listener: LibboxNeighborUpdateListenerProtocol?) throws -> Bool {
+        true
+    }
+
+    func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol? {
         guard let pathMonitor else {
             return NetworkInterfaceIterator([])
         }
@@ -152,6 +196,10 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         true
     }
 
+    func underAppStore() -> Bool {
+        false
+    }
+
     func includeAllNetworks() -> Bool {
         false
     }
@@ -160,11 +208,9 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         nil
     }
 
-    func systemCertificates() -> (any LibboxStringIteratorProtocol)? {
-        nil
-    }
+    func registerMyInterface(_ name: String?) {}
 
-    // MARK: - DNS / 系统代理
+    // MARK: - DNS / 通知 / 系统代理
 
     func clearDNSCache() {
         guard let provider, let networkSettings else {
@@ -180,10 +226,12 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         }
     }
 
-    func send(_ notification: LibboxNotification?) throws {}
+    func sendNotification(_ notification: LibboxNotification?) throws -> Bool {
+        true
+    }
 
-    func sendNotification(_ notification: LibboxNotification?) throws {
-        try send(notification)
+    func cancelNotification(_ identifier: String?, typeID: Int32) throws -> Bool {
+        true
     }
 
     func reset() {
@@ -192,7 +240,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         pathMonitor = nil
     }
 
-    func systemProxyStatus() -> LibboxSystemProxyStatus {
+    func systemProxyStatus() throws -> LibboxSystemProxyStatus? {
         let status = LibboxSystemProxyStatus()
         guard let proxySettings = networkSettings?.proxySettings else {
             return status
@@ -203,12 +251,12 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         return status
     }
 
-    func setSystemProxyEnabled(_ enabled: Bool) throws {
+    func setSystemProxyEnabled(_ enabled: Bool) throws -> Bool {
         guard let provider, let settings = networkSettings, let proxySettings = settings.proxySettings else {
-            return
+            return true
         }
         guard proxySettings.httpServer != nil else {
-            return
+            return true
         }
 
         proxySettings.httpEnabled = enabled
@@ -216,6 +264,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         settings.proxySettings = proxySettings
         networkSettings = settings
         try provider.applyTunnelNetworkSettings(settings)
+        return true
     }
 
     // MARK: - NEPacketTunnelNetworkSettings 生成
@@ -292,12 +341,13 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
     }
 
     private func makeDNSSettings(options: LibboxTunOptionsProtocol) throws -> NEDNSSettings? {
-        let dnsServer = try options.getDNSServerAddress().value
-        guard dnsServer.isEmpty == false else {
+        // getDNSServerAddress 返回迭代器（throws），逐个取出 DNS 服务器地址
+        let servers = strings(from: try options.getDNSServerAddress()).filter { !$0.isEmpty }
+        guard servers.isEmpty == false else {
             return nil
         }
 
-        let settings = NEDNSSettings(servers: [dnsServer])
+        let settings = NEDNSSettings(servers: servers)
         settings.matchDomains = [""]
         settings.matchDomainsNoSearch = true
         return settings
@@ -341,9 +391,9 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
             }
             prefixes.append(
                 RoutePrefix(
-                    address: prefix.address(),
-                    mask: prefix.mask(),
-                    prefix: prefix.prefix()
+                    address: prefix.address,
+                    mask: prefix.mask,
+                    prefix: prefix.prefix
                 )
             )
         }
