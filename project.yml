@@ -59,7 +59,9 @@ targets:
     settings:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES
-        OTHER_LDFLAGS: "$(inherited) -lresolv"
+        # Libbox 内核里的 scoped_critical_action.o 引用 UIApplication/UIDevice/UIBackgroundTaskInvalid，
+        # 扩展目标默认不链 UIKit，这里显式补上（仅链接，运行期不会在扩展里调 UIApplication.shared）
+        OTHER_LDFLAGS: "$(inherited) -lresolv -framework UIKit"
         INFOPLIST_FILE: Tunnel/Info.plist
         CODE_SIGN_ENTITLEMENTS: Tunnel/MyVPNTunnel.entitlements
     dependencies:
