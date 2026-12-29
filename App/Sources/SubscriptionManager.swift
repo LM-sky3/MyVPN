@@ -75,7 +75,8 @@ final class SubscriptionManager: ObservableObject {
     // MARK: - Clash YAML 解析
 
     static func parseClashYAML(data: Data) throws -> [ProxyProfile] {
-        guard let root = try Yams.load(data) as? [String: Any],
+        // Yams 5.x 只提供 load(yaml: String, ...)，没有 load(Data)
+        guard let root = try Yams.load(yaml: String(decoding: data, as: UTF8.self)) as? [String: Any],
               let rawProxies = root["proxies"] as? [[String: Any]],
               !rawProxies.isEmpty else {
             throw SubscriptionImportError.noProxies
