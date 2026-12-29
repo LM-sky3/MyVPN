@@ -19,7 +19,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
 
     // MARK: - TUN
 
-    func openTun(_ options: LibboxTunOptionsProtocol?, ret0_: UnsafeMutablePointer<Int32>?) throws -> Bool {
+    func openTun(_ options: LibboxTunOptionsProtocol?, ret0_: UnsafeMutablePointer<Int32>?) throws {
         guard let options else {
             throw platformError("Missing TUN options.")
         }
@@ -37,7 +37,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         // NEPacketTunnelFlow 底层 socket 的 fd，Libbox 直接读写它收发流量
         if let fd = provider.packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32 {
             ret0_.pointee = fd
-            return true
+            return
         }
 
         let fd = LibboxGetTunnelFileDescriptor()
@@ -45,13 +45,12 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
             throw platformError("Could not resolve tunnel file descriptor.")
         }
         ret0_.pointee = fd
-        return true
     }
 
     // MARK: - 接口控制 / 自动探测（iOS 用不上，全部短路）
 
-    func autoDetectInterfaceControl(_ fd: Int32) throws -> Bool {
-        true
+    // 新版 Libbox 头文件：BOOL + NSError** 导入为 throws -> Void，返回 false 变成不抛错
+    func autoDetectControl(_ fd: Int32) throws {
     }
 
     func usePlatformAutoDetectControl() -> Bool {
@@ -66,8 +65,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         false
     }
 
-    func checkPlatformShell() throws -> Bool {
-        false
+    func checkPlatformShell() throws {
     }
 
     func findConnectionOwner(
@@ -85,11 +83,12 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         throw platformError("lookupUser is not supported on iOS.")
     }
 
-    func lookupSFTPServer() throws -> String {
+    // 这两个在新版头文件里是「保留 NSErrorPointer 参数、不 throws」的导入方式
+    func lookupSFTPServer(_ error: NSErrorPointer) -> String {
         ""
     }
 
-    func readSystemSSHHostKey() throws -> String {
+    func readSystemSSHHostKey(_ error: NSErrorPointer) -> String {
         ""
     }
 
@@ -118,9 +117,9 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
 
     // MARK: - 网络接口监控
 
-    func startDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws -> Bool {
+    func startDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws {
         guard let listener else {
-            return true
+            return
         }
 
         let monitor = NWPathMonitor()
@@ -139,21 +138,17 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         }
         monitor.start(queue: DispatchQueue(label: "com.lge.myvpn.libbox.path-monitor", qos: .utility))
         semaphore.wait()
-        return true
     }
 
-    func closeDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws -> Bool {
+    func closeDefaultInterfaceMonitor(_ listener: LibboxInterfaceUpdateListenerProtocol?) throws {
         pathMonitor?.cancel()
         pathMonitor = nil
-        return true
     }
 
-    func startNeighborMonitor(_ listener: LibboxNeighborUpdateListenerProtocol?) throws -> Bool {
-        true
+    func startNeighborMonitor(_ listener: LibboxNeighborUpdateListenerProtocol?) throws {
     }
 
-    func closeNeighborMonitor(_ listener: LibboxNeighborUpdateListenerProtocol?) throws -> Bool {
-        true
+    func closeNeighborMonitor(_ listener: LibboxNeighborUpdateListenerProtocol?) throws {
     }
 
     func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol {
@@ -227,12 +222,11 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         }
     }
 
-    func sendNotification(_ notification: LibboxNotification?) throws -> Bool {
-        true
+    // ObjC sendNotification:error: 在新版头文件里 Swift 名被重命名为 send(_:)
+    func send(_ notification: LibboxNotification?) throws {
     }
 
-    func cancelNotification(_ identifier: String?, typeID: Int32) throws -> Bool {
-        true
+    func cancelNotification(_ identifier: String?, typeID: Int32) throws {
     }
 
     func reset() {
@@ -252,12 +246,12 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         return status
     }
 
-    func setSystemProxyEnabled(_ enabled: Bool) throws -> Bool {
+    func setSystemProxyEnabled(_ enabled: Bool) throws {
         guard let provider, let settings = networkSettings, let proxySettings = settings.proxySettings else {
-            return true
+            return
         }
         guard proxySettings.httpServer != nil else {
-            return true
+            return
         }
 
         proxySettings.httpEnabled = enabled
@@ -265,7 +259,6 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         settings.proxySettings = proxySettings
         networkSettings = settings
         try provider.applyTunnelNetworkSettings(settings)
-        return true
     }
 
     // MARK: - NEPacketTunnelNetworkSettings 生成

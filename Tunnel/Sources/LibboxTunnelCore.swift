@@ -96,38 +96,34 @@ final class LibboxTunnelCore: NSObject, TunnelCore, LibboxCommandServerHandlerPr
 
     // MARK: - LibboxCommandServerHandlerProtocol
 
-    /// 内核主动连接 SSH agent 时回调。iOS 扩展里没有 SSH agent，直接返回 false。
-    func connectSSHAgent(_ ret0_: UnsafeMutablePointer<Int32>?) throws -> Bool {
+    /// 内核主动连接 SSH agent 时回调。iOS 扩展里没有 SSH agent，直接给 -1。
+    func connectSSHAgent(_ ret0_: UnsafeMutablePointer<Int32>?) throws {
         ret0_?.pointee = -1
-        return false
     }
 
     func getSystemProxyStatus() throws -> LibboxSystemProxyStatus {
         try platformAdapter.systemProxyStatus()
     }
 
-    func serviceReload() throws -> Bool {
+    func serviceReload() throws {
         DebugLogger.shared.log(.info, source: "Libbox", "Service reload requested by command server")
         try startService()
-        return true
     }
 
-    func serviceStop() throws -> Bool {
+    func serviceStop() throws {
         DebugLogger.shared.log(.info, source: "Libbox", "Service stop requested by command server")
         if let commandServer {
             _ = try commandServer.closeService()
         }
         platformAdapter.reset()
-        return true
     }
 
-    func setSystemProxyEnabled(_ enabled: Bool) throws -> Bool {
+    func setSystemProxyEnabled(_ enabled: Bool) throws {
         try platformAdapter.setSystemProxyEnabled(enabled)
-        return true
     }
 
     /// 内核要求触发原生崩溃（调试用）。直接 abort，让看门狗抓到崩溃报告。
-    func triggerNativeCrash() throws -> Bool {
+    func triggerNativeCrash() throws {
         DebugLogger.shared.log(.error, source: "Libbox", "Triggering native crash on request")
         abort()
     }
