@@ -16,10 +16,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
-      # 两个 runner 并行跑，arm64 池挂了 x64 腿兜底
+      # 三条腿并行：arm64 池（macos-15）拥堵时靠两条 x64 腿兜底；
+      # macos-26-intel 是独立 label（Tahoe Intel 镜像），可能走不同物理池
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-15, macos-15-intel, macos-26-intel]
 
     env:
       ACTIONS_STEP_DEBUG: true
