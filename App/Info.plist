@@ -23,7 +23,7 @@
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>MinimumOSVersion</key>
-    <string>15.0</string>
+    <string>16.0</string>
     <!-- 机场订阅链接可能是 http，全放开 -->
     <key>NSAppTransportSecurity</key>
     <dict>

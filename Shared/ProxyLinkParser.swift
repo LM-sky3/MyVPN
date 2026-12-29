@@ -109,7 +109,9 @@ enum ProxyLinkParser {
     // MARK: - Shadowsocks
 
     private static func parseShadowsocks(_ raw: String) throws -> ProxyProfile {
-        let schemeEnd = raw.range(of: "://")!
+        guard let schemeEnd = raw.range(of: "://") else {
+            throw ProxyLinkParserError.invalidURL
+        }
         let withoutScheme = String(raw[schemeEnd.upperBound...])
         let splitFragment = withoutScheme.split(separator: "#", maxSplits: 1).map(String.init)
         let main = splitFragment[0]

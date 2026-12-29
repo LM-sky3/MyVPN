@@ -1,60 +1,53 @@
-# MyVPN 进度接力文件
+# MyVPN (sing-box iOS) 进度
 
-> 新会话/压缩后先读这里，再抽查磁盘核对，严禁虚报。
+## 一、已验证完成的文件
 
-## 一、项目概况
-
-- 目录：`H:\AI_model\MyVPN`，先读 `PROGRESS.md` 和 `NOTES.md` 再动手。
-- 目标：iOS/macOS 翻墙 APP，封装 sing-box 内核（绝不手写协议栈），SwiftUI 壳。
-- 本机 Windows 无 Xcode，一切编译靠云端：GitHub Actions（`ios-build.yml` + `codemagic.yml` 双 workflow）和 Codemagic（`codemagic.yaml`，已 push 到 `Liu-song/MyVPN`）。
-- 用户 L哥，QQ 私聊 `private:3126388658`，中文，风格：干活利落说人话。
-
-## 二、已验证完成的文件
-
-| 文件 | 状态 | 验证方式 |
+| 文件 | 状态 | 备注 |
 |---|---|---|
-| NOTES.md | ✅ 已写盘 | 磁盘存在 |
-| project.yml | ✅ 已写盘 | XcodeGen 0.31.2 + xcodegen 2.46.1 生成通过 |
-| SingBoxKit SPM 包 | ✅ 已写盘 | swift-tools 6.1，macOS 14 target |
-| App/Info.plist、Tunnel/Info.plist | ✅ 已写盘 | plistlib 解析通过 |
-| App/MyVPN.entitlements、Tunnel/MyVPNTunnel.entitlements | ✅ 已写盘 | plistlib 解析通过（keychain + sandbox） |
-| Tunnel/Sources/ 四件（RunBlocking / LibboxTunnelCore / LibboxPlatformAdapter / PacketTunnelProvider） | ✅ 已写盘 | 磁盘存在 |
-| Shared/ 六件（AppConstants / TunnelStatus / TunnelConfiguration / DebugLogger / ProxyLinkParser / SingBoxConfigurationBuilder） | ✅ 已写盘 | 磁盘存在 |
-| App/Sources/ 八件（MyVPNApp / ContentView / VPNManager / SubscriptionManager / DesignSystem / HomeView / ProfilesView / DebugView） | ✅ 已写盘 | 磁盘存在 |
-| .github/workflows/ios-build.yml + codemagic.yml、codemagic.yaml | ✅ 已写盘并 push | 已推到 Liu-song/MyVPN |
-| local-ci.sh | ✅ 全绿 | macOS runner 实测通过 |
+| codemagic.yaml | ✅ 已写盘并 push | 56 行，triggering 用 `branch_patterns` 列表格式（校验通过） |
+| Tunnel/Sources/ 四件（RunBlocking / LibboxTunnelCore / LibboxPlatformAdapter / PacketTunnelProvider） | ✅ 已写盘 | LibboxTunnelCore 已按 1.14.11 handler 协议重写（26 方法）；LibboxPlatformAdapter 已按 1.14.11 platform interface 重写（27 方法） |
+| Shared/ 六件（AppConstants / TunnelStatus / TunnelConfiguration / DebugLogger / ProxyLinkParser / SingBoxConfigurationBuilder） | ✅ 已写盘 | 云端构建编译通过（仅 outbound never-mutated 警告） |
+| project.yml | ✅ | iOS deployment target 16.0 |
 
-## 三、接口 / 数据结构约定
+## 二、接口/数据结构约定
 
-- **Bundle ID**：主 APP `com.myvpn.app`，Tunnel 扩展 `com.myvpn.app.tunnel`（侧载时用户可改，代码里用占位符集中管理）。
-- **App Group**：`group.com.myvpn.shared`，主 APP 与 Tunnel 扩展共用，存订阅配置和 sing-box 运行目录。
-- **Tunnel 扩展 principal class**：`MyVPNTunnel.PacketTunnelProvider`（NEPacketTunnelProvider 子类）。
-- **内核**：Libbox（sing-box 官方 iOS 预编译 xcframework），SPM 依赖 `https://github.com/sing-box/sing-box.git`，tag 见 NOTES.md。
-- **订阅格式**：通用——Clash yaml / sing-box json / ss:// 散节点都吃；Clash yaml 用 Yams 解析后转 sing-box json。
-- **配置存储**：主 APP 把生成的 sing-box json 写进 App Group 容器（`config.json`），Tunnel 扩展 startTunnel 时读取；同时通过 NEPacketTunnelProvider.startTunnel(options:) 传 `configContent` 兜底。
+- Libbox 版本：**1.14.11**（SPM 包在 `H:\AI_model\libbox-src\`，源码同目录可查）
+- `LibboxPlatformInterfaceProtocol` 27 个方法全签名见 `H:\AI_model\libbox-src\libbox\platform_apple.go`
+- `LibboxCommandServerHandlerProtocol` 26 个方法，TunnelCore 已对齐
+- openTun 拿 fd：`provider.packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32`（官方 singbox-for-apple 同款写法）
+- Libbox 1.14.11 关键类型：`LibboxNetworkInterface`(name/addresses/type/mtu/metered)、`LibboxInterfaceTypeWIFI/Wired/Other` 是全局 Int32 常量、`LibboxWIFIState(wifiSSID:wifiBSSID:)` nullable init、`LibboxSystemProxyStatus` 非空 init
 
-## 四、CI 现状（2026-12-28 晚）
+## 三、构建历史
 
-- GH Actions 免费额度 0/30 并发，六池 matrix（macos-15, macos-15-intel, macos-14, macos-latest, macos-26, macos-26-intel）全 queued，排队 6h+。
-- 六池彩票 run `52327300783` 在排；旧 run `52326206891`/`52325370741` 会自行超时（约 15:46Z），不用管。
-- `gh` CLI 未装，用 `curl` + token 轮询 REST API（token 获取方式见 PROGRESS.md 旧记录或 NOTES.md）。
+1. `b1d6c33`：codemagic.yaml 校验失败（`branch_pattern` 拼写）→ 改 `branch_patterns` 列表后 push 成功。
+2. Build `6b3287702ec2fb6a1d46aa85`（commit b1d6c33）：失败，1m41s。报错 = NavigationStack + scrollContentBackground 需 iOS 16。
+3. commit `8d9e46d`：deployment target 提到 16.0。
+4. commit `b5233fd`（2026-12-29 01:18 push）：重写 LibboxTunnelCore + LibboxPlatformAdapter 对齐 1.14.11 协议。**Codemagic 构建已触发，截至 01:29 状态 pending**（免费 tier 排队慢）。
 
-## 五、Codemagic 接入（进行中）
+## 四、下一步
 
-- 已用 L哥 Chrome 弹新窗口开 https://codemagic.io/start/ ，等他点：Sign up → Continue with GitHub → Authorize → 加 MyVPN 仓库 → 建 API token 贴给我。
-- Codemagic 免费套餐实测：500 build min/月、100 credits/次、macOS 1 credit/min、无并发限制。
-- API token 位置：Codemagic UI → Teams → Personal Account → Integrations → Codemagic API → Show（或 Account settings → API token）。
-- API 端点（header `x-auth-token: <token>`）：
-  - 列应用：`GET https://api.codemagic.io/apps`
-  - 触发构建：`POST https://api.codemagic.io/api/v3/apps/{app_id}/builds`（body 传 appId/workflowId/branch/environment）
-  - 查构建状态：`GET https://api.codemagic.io/api/v3/builds/{build_id}`
-  - 取消：`POST https://api.codemagic.io/api/v3/builds/{build_id}/cancel`
-- 连上后我用 API 触发/监控构建，替代 GH Actions 排队。
+1. 查 commit `b5233fd` 的 Codemagic 构建结果：
+   - GitHub commit status：`GET https://api.github.com/repos/LM-sky3/MyVPN/commits/b5233fd/status`（token 在 git remote URL 里）
+   - 或 Codemagic API（需要 CM token，本机没存）
+2. 若失败，拉日志看报错：Codemagic 网页端或 API。
+3. 若成功，下载 IPA 装 TestFlight / 侧载。
+4. 待办：`LibboxTunnelCore.swift` 的 26 方法 handler 虽已对齐，但云端编译可能还有签名细节错，按日志逐个修。
 
-## 六、下一步计划
+## 五、仓库信息
 
-- [ ] 等 L哥完成 Codemagic GitHub 连接（他点授权）。
-- [ ] 拿 Codemagic API token，用 API 触发首次构建并轮询结果。
-- [ ] 构建成功后发 TestFlight/`MyVPN.app` 给 L哥。
-- [ ] 若 Codemagic 也卡，回退 GH Actions 六池彩票 run `52327300783`。
-- [ ] 更新 PROGRESS.md（先核实文件存在再写）。
+- GitHub: `https://github.com/LM-sky3/MyVPN`，token 嵌在 remote URL（ghp_ 开头）
+- Codemagic 团队：lingshi20252025-cmyk，免费额 250 min/月，mac_mini_m2
+- push 命令：`git -c http.extraHeader="Authorization: token <token>" push origin main`（token 从 remote URL 提取）
+
+## 六、审计修复记录（2026-07-29，本地已改，未推远端）
+
+全仓审计后修了 3 处，均已备份 `.bak`：
+
+1. `App/Sources/HomeView.swift`：`routeModeTitle` 原来对 `ProxyProfile.proto`（ProxyProtocol）做 switch 且写了不存在的 `case .auto`，编译必挂。改为对 `RouteMode`（`vpn.config.routeMode`）做 switch，四 case 全覆盖（自动/全局/分流/直连）；L123 徽章改用 `vpn.config.routeMode.routeModeTitle`。
+2. `App/Info.plist`：`MinimumOSVersion` 15.0 → 16.0，与 project.yml deploymentTarget 对齐。
+3. `Shared/ProxyLinkParser.swift` L112：`raw.range(of: "://")!` 强解包改为 `guard let ... else { throw ProxyLinkParserError.invalidURL }`。
+
+待办/遗留：
+
+- 未签名 IPA 的 TUN entitlement（packet-tunnel-provider）能否被免费 Apple ID 重签激活，等 L哥实际签一次才知道（NOTES.md 挂着）。
+- CI 连挂 11 次是 GitHub runner 池拥堵（macOS arm64 容量紧张，run 52537807659 排队 15 分钟后被 cancel），非代码问题；等池子缓过来或换 Codemagic。

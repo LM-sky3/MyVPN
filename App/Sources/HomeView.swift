@@ -120,7 +120,7 @@ struct HomeView: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                     Spacer()
-                    CapsuleBadge(text: "路由：\(profile.routeModeTitle)")
+                    CapsuleBadge(text: "路由：\(vpn.config.routeMode.routeModeTitle)")
                     if let sni = profile.sni, !sni.isEmpty {
                         CapsuleBadge(text: "SNI: \(sni)")
                     }
@@ -214,11 +214,13 @@ struct HomeView: View {
     }
 }
 
-private extension ProxyProfile {
+private extension RouteMode {
     var routeModeTitle: String {
-        switch self.proto {
+        switch self {
         case .auto: return "自动"
-        default: return "分流"
+        case .global: return "全局"
+        case .rule: return "分流"
+        case .direct: return "直连"
         }
     }
 }
