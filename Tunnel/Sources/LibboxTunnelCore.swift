@@ -102,8 +102,8 @@ final class LibboxTunnelCore: NSObject, TunnelCore, LibboxCommandServerHandlerPr
         return false
     }
 
-    func getSystemProxyStatus() throws -> LibboxSystemProxyStatus? {
-        platformAdapter.systemProxyStatus()
+    func getSystemProxyStatus() throws -> LibboxSystemProxyStatus {
+        try platformAdapter.systemProxyStatus()
     }
 
     func serviceReload() throws -> Bool {

@@ -54,7 +54,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         true
     }
 
-    func usePlatformAutoDetectInterfaceControl() -> Bool {
+    func usePlatformAutoDetectControl() -> Bool {
         false
     }
 
@@ -76,12 +76,13 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         sourcePort: Int32,
         destinationAddress: String?,
         destinationPort: Int32
-    ) throws -> LibboxConnectionOwner? {
-        nil
+    ) throws -> LibboxConnectionOwner {
+        // ObjC 的 NSError** 导入后返回非可选：不可用就抛错，不能 return nil
+        throw platformError("findConnectionOwner is not supported on iOS.")
     }
 
-    func lookupUser(_ username: String?) throws -> LibboxPlatformUser? {
-        nil
+    func lookupUser(_ username: String?) throws -> LibboxPlatformUser {
+        throw platformError("lookupUser is not supported on iOS.")
     }
 
     func lookupSFTPServer() throws -> String {
@@ -96,8 +97,8 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         ""
     }
 
-    func createBridge(_ options: LibboxBridgeOptions?) throws -> LibboxBridgeSessionProtocol? {
-        nil
+    func createBridge(_ options: LibboxBridgeOptions?) throws -> LibboxBridgeSessionProtocol {
+        throw platformError("createBridge is not supported on iOS.")
     }
 
     func openShellSession(
@@ -107,8 +108,8 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         term: String?,
         rows: Int32,
         cols: Int32
-    ) throws -> LibboxShellSessionProtocol? {
-        nil
+    ) throws -> LibboxShellSessionProtocol {
+        throw platformError("openShellSession is not supported on iOS.")
     }
 
     func localDNSTransport() -> LibboxLocalDNSTransportProtocol? {
@@ -155,7 +156,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         true
     }
 
-    func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol? {
+    func getInterfaces() throws -> LibboxNetworkInterfaceIteratorProtocol {
         guard let pathMonitor else {
             return NetworkInterfaceIterator([])
         }
@@ -240,7 +241,7 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
         pathMonitor = nil
     }
 
-    func systemProxyStatus() throws -> LibboxSystemProxyStatus? {
+    func systemProxyStatus() throws -> LibboxSystemProxyStatus {
         let status = LibboxSystemProxyStatus()
         guard let proxySettings = networkSettings?.proxySettings else {
             return status
@@ -391,9 +392,9 @@ final class LibboxPlatformAdapter: NSObject, LibboxPlatformInterfaceProtocol {
             }
             prefixes.append(
                 RoutePrefix(
-                    address: prefix.address,
-                    mask: prefix.mask,
-                    prefix: prefix.prefix
+                    address: prefix.address(),
+                    mask: prefix.mask(),
+                    prefix: prefix.prefix()
                 )
             )
         }
