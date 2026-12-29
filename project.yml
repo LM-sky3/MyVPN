@@ -22,9 +22,10 @@ settings:
 
 packages:
   # sing-box 官方 iOS 预编译内核（每日同步 SagerNet/sing-box 正式版）
+  # 用 commit SHA 钉死 tag v1.14.11，绕开 SwiftPM 对 v 前缀 tag 的版本匹配不确定性
   Libbox:
     url: https://github.com/singbox-libbox/libbox-apple.git
-    exactVersion: 1.14.11
+    revision: d83fd7db473318ee6857e9f3d301575963ffdf0e
   # Clash yaml 订阅解析用
   Yams:
     url: https://github.com/jpsim/Yams.git

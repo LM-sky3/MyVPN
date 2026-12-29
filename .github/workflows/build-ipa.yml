@@ -5,11 +5,24 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 同分支新 push 取消旧排队 run，避免积压
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ipa:
-    name: 构建未签名 IPA (macos-15)
-    runs-on: macos-15
+    name: 构建未签名 IPA (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      # 两个 runner 并行跑，arm64 池挂了 x64 腿兜底
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+
+    env:
+      ACTIONS_STEP_DEBUG: true
 
     steps:
       - name: 检出代码
@@ -20,43 +33,64 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: 安装 XcodeGen
-        run: brew install xcodegen
-
-      - name: 生成 Xcode 工程
-        run: xcodegen generate
-
-      - name: 构建未签名 Release IPA
-        run: |
-          set -euo pipefail
-          xcodebuild build \
-            -project MyVPN.xcodeproj \
-            -scheme MyVPN \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
-            ONLY_ACTIVE_ARCH=NO
-
-      - name: 打包 Payload
-        run: |
-          set -euo pipefail
-          APP_PATH=$(find build -name "MyVPN.app" -type d | head -1)
-          echo "找到产物: $APP_PATH"
-          mkdir -p Payload
-          cp -R "$APP_PATH" Payload/
-          cd Payload
-          zip -qry ../MyVPN-unsigned.ipa .
-          cd ..
-          ls -lh MyVPN-unsigned.ipa
+      - name: 构建未签名 IPA（带重试）
+        uses: nick-invision/retry@v2
+        with:
+          timeout_minutes: 25
+          max_attempts: 3
+          wait_seconds: 300
+          command: |
+            set -euo pipefail
+            brew install xcodegen
+            xcodegen generate
+            xcodebuild build \
+              -project MyVPN.xcodeproj \
+              -scheme MyVPN \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+              ONLY_ACTIVE_ARCH=NO
+            APP_PATH=$(find build -name "MyVPN.app" -type d | head -1)
+            echo "找到产物: $APP_PATH"
+            mkdir -p Payload
+            cp -R "$APP_PATH" Payload/
+            cd Payload
+            zip -qry ../MyVPN-unsigned.ipa .
+            cd ..
+            ls -lh MyVPN-unsigned.ipa
 
       - name: 上传 IPA 产物
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: MyVPN-unsigned-ipa
+          name: MyVPN-unsigned-ipa-${{ matrix.runner }}
           path: MyVPN-unsigned.ipa
           retention-days: 14
+          if-no-files-found: warn
+
+  # 只要任意一条腿产出 IPA 就算过；全挂才红
+  finalize:
+    name: 校验产物
+    needs: build-ipa
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载全部产物
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: 校验 IPA 存在
+        run: |
+          set -euo pipefail
+          IPA=$(find artifacts -name "*.ipa" | head -1)
+          if [ -z "$IPA" ]; then
+            echo "::error::没有任何 runner 腿产出 IPA，构建失败"
+            exit 1
+          fi
+          ls -lh "$IPA"
