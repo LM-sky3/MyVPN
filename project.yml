@@ -35,12 +35,14 @@ targets:
   MyVPN:
     type: application
     platform: iOS
-    bundleId: com.lge.myvpn
     sources:
       - path: App/Sources
       - path: Shared
     settings:
       base:
+        # XcodeGen 没有 target 级 bundleId 键（之前写 bundleId: 被忽略，实际生成 com.lge.MyVPN），
+        # 必须写 PRODUCT_BUNDLE_IDENTIFIER 才能对上 AppConstants.tunnelBundleIdentifier
+        PRODUCT_BUNDLE_IDENTIFIER: com.lge.myvpn
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/MyVPN.entitlements
     dependencies:
@@ -52,12 +54,12 @@ targets:
   MyVPNTunnel:
     type: app-extension
     platform: iOS
-    bundleId: com.lge.myvpn.tunnel
     sources:
       - path: Tunnel/Sources
       - path: Shared
     settings:
       base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lge.myvpn.tunnel
         APPLICATION_EXTENSION_API_ONLY: YES
         # Libbox 内核里的 scoped_critical_action.o 引用 UIApplication/UIDevice/UIBackgroundTaskInvalid，
         # 扩展目标默认不链 UIKit，这里显式补上（仅链接，运行期不会在扩展里调 UIApplication.shared）
