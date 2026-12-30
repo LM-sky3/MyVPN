@@ -134,17 +134,25 @@ struct ProfilesView: View {
         DebugLogger.shared.log(.info, source: "Profiles", "删除节点：\(profile.name)")
     }
 
-    /// 导入单条链接（vless:// vmess:// ss:// trojan:// hysteria2:// tuic://）
+    /// 导入链接文本：单条分享链接，或多条（每行一条 / 整段 Base64 均可）
     private func importLink() {
         let raw = importText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return }
 
         do {
-            let profile = try ProxyLinkParser.parse(raw)
-            vpn.config.profiles.append(profile)
-            vpn.config.activeProfileID = profile.id
+            let profiles: [ProxyProfile]
+            if raw.contains("://") && !raw.contains("\n") && !raw.contains("\r") {
+                profiles = [try ProxyLinkParser.parse(raw)]
+            } else {
+                profiles = try SubscriptionManager.parse(data: Data(raw.utf8))
+            }
+            guard let first = profiles.first else {
+                throw SubscriptionImportError.emptyResponse
+            }
+            vpn.config.profiles.append(contentsOf: profiles)
+            vpn.config.activeProfileID = first.id
             vpn.saveConfig()
-            DebugLogger.shared.log(.info, source: "Profiles", "导入 \(profile.proto.rawValue) 节点：\(profile.name)")
+            DebugLogger.shared.log(.info, source: "Profiles", "导入 \(profiles.count) 个节点，首个 \(first.proto.rawValue)：\(first.name)")
             importText = ""
             importError = nil
             isImporting = false

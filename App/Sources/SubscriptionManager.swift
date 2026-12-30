@@ -68,8 +68,29 @@ final class SubscriptionManager: ObservableObject {
             return try parseClashYAML(data: data)
         }
 
+        // Base64 整段编码的订阅（v2rayN / 机场常见）：解码后应是明文链接列表
+        if !text.contains("://"), let decoded = decodeBase64Text(text), decoded.contains("://") {
+            return try parseLinkList(text: decoded)
+        }
+
         // 兜底：当纯文本链接列表处理
         return try parseLinkList(text: text)
+    }
+
+    /// 尝试把整段 Base64 文本解码成 UTF-8 字符串（兼容 URL-safe 与缺省 padding）
+    static func decodeBase64Text(_ text: String) -> String? {
+        var s = text.components(separatedBy: .whitespacesAndNewlines).joined()
+        guard !s.isEmpty else { return nil }
+        s = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let remainder = s.count % 4
+        if remainder == 1 { return nil }
+        if remainder > 0 { s += String(repeating: "=", count: 4 - remainder) }
+        guard let data = Data(base64Encoded: s, options: []),
+              let decoded = String(data: data, encoding: .utf8),
+              !decoded.isEmpty else {
+            return nil
+        }
+        return decoded
     }
 
     // MARK: - Clash YAML 解析
